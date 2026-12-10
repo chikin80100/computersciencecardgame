@@ -96,7 +96,7 @@ function makeDeck(cards) {
   return out;
 }
 function freshT() {
-  return { energyDone: false, supporterDone: false, retreatDone: false, retreatDiscount: 0, dmgBonus: 0, aiBonus: 0, costCut: 0, anyColor: 0, freeRetreat: 0, allWeak: 0, abilityUsed: [] };
+  return { energyDone: false, supporterDone: false, retreatDone: false, retreatDiscount: 0, dmgBonus: 0, aiBonus: 0, costCut: 0, anyColor: 0, freeRetreat: 0, allWeak: 0, itemsUsed: 0, abilityUsed: [] };
 }
 function newGame(cfg) {
   const g = { players: [], cur: 0, first: 0, turn: 0, over: false, winner: null, reason: '', io: cfg.io || NOOP_IO, log: [], field: null };
@@ -645,6 +645,29 @@ function updateTargets(g, p) {
 const BYNAME = {};
 MONSTERS.forEach(d => { BYNAME[d.name] = d; });
 
+/* セマフォ（特性「1つずつ通す」）がバトル場にいるか */
+function semaphoreOn(pl) {
+  const ab = pl.active && DEF[pl.active.id].ability;
+  return !!(ab && ab.mutex);
+}
+/* ダイクストラ：山札に、そのユニットから進化するカードがあるユニット */
+function edsgerTargets(g, p) {
+  return inPlay(p).filter(m => m.playedTurn < g.turn && m.evolvedTurn < g.turn && p.deck.some(c => edsgerEvo(m, c)));
+}
+function edsgerEvo(m, c) { const d = DEF[c.id]; return d.kind === 'mon' && d.stage > 1 && d.from === nm(m); }
+/* 銀行家のアルゴリズム：つけると、あと1個足りなかったワザが使えるようになるエネルギーの種類 */
+function bankerTypes(p, m) {
+  const atks = DEF[m.id].atk.filter(a => !(a.once && m.onceUsed && m.onceUsed.includes(a.name)));
+  return p.energyTypes.filter(t => atks.some(a => { const cost = atkCost(p, a); return deficit(m.energy, cost) === 1 && deficit(m.energy.concat([t]), cost) === 0; }));
+}
+function bankerTargets(p) { return inPlay(p).filter(m => bankerTypes(p, m).length); }
+/* EWDノート：トラッシュのサポート（人物カードはのぞく）。同じカードは1つにまとめる */
+function ewdCands(p) {
+  const seen = new Set(), out = [];
+  for (const c of p.discard) { const d = DEF[c.id]; if (d.kind === 'sup' && !d.leg && !seen.has(c.id)) { seen.add(c.id); out.push(c); } }
+  return out;
+}
+
 function handInfo(g, p, card) {
   const d = DEF[card.id];
   const res = { ok: false, reason: '', targets: null, label: '使う' };
@@ -668,6 +691,7 @@ function handInfo(g, p, card) {
   }
   if (d.kind === 'sup' && p.t.supporterDone) { res.reason = 'サポートは1ターンに1枚まで'; return res; }
   const o = other(g, p);
+  if (d.kind === 'item' && p.t.itemsUsed >= 1 && semaphoreOn(o)) { res.reason = '相手のセマフォで、この番はもうグッズを使えない'; return res; }
   switch (d.id) {
     case 'import':
       if (!p.deck.some(isBasic)) res.reason = '山札にv1ユニットがない'; else res.ok = true; break;
@@ -737,6 +761,20 @@ function handInfo(g, p, card) {
       if (!o.bench.length) res.reason = '相手のベンチにユニットがいない'; else res.ok = true; break;
     case 'tronhouse':
       if (g.field && g.field.card.id === card.id) res.reason = 'もう場に出ている'; else res.ok = true; break;
+    case 'edsger': {
+      if (p.turns <= 1) { res.reason = '最初の自分の番は使えない'; break; }
+      const t = edsgerTargets(g, p);
+      if (!t.length) res.reason = '山札に、場のユニットから進化するカードがない（この番に出した・進化したユニットはのぞく）'; else { res.ok = true; res.targets = t; }
+      break;
+    }
+    case 'banker': {
+      const t = bankerTargets(p);
+      if (energyLocked(g, p)) res.reason = 'この番はエネルギーをつけられない';
+      else if (!t.length) res.reason = 'あと1個のエネルギーでワザが使えるユニットがいない'; else { res.ok = true; res.targets = t; }
+      break;
+    }
+    case 'ewd':
+      if (!ewdCands(p).length) res.reason = 'トラッシュにサポートがない（人物カードはのぞく）'; else res.ok = true; break;
     case 'nanosec': {
       const units = inPlay(p);
       if (units.length < 2) res.reason = 'つけかえる先のユニットがいない';
@@ -895,6 +933,7 @@ async function actTrainer(g, p, card, target) {
   const o = other(g, p);
   takeFromHand(p, card);
   if (d.kind === 'sup') p.t.supporterDone = true;
+  if (d.kind === 'item') p.t.itemsUsed++;
   if (d.kind === 'tool') {
     target.tool = card;
     L(g, `${p.name}は${nm(target)}に「${d.name}」をつけた`, 'trainer');
@@ -1063,6 +1102,44 @@ async function actTrainer(g, p, card, target) {
       g.io.fx(t.uid, 'hit', 20);
       await g.io.pause(300);
       await checkKOs(g);
+      break;
+    }
+    case 'edsger': {
+      const seen = new Set(), cands = [];
+      for (const c of p.deck) if (edsgerEvo(target, c) && !seen.has(c.id)) { seen.add(c.id); cands.push(c); }
+      cands.sort((a, b) => ALL_IDS.indexOf(a.id) - ALL_IDS.indexOf(b.id));
+      let evo = cands[0];
+      if (cands.length > 1) evo = (await pick(g, p, 'ダイクストラ：進化させるカードを選んでください', cands.map(c => ({ label: DEF[c.id].name, value: c, cardId: c.id })), () => aiTutorPick(g, p, cands))) || cands[0];
+      if (evo && p.deck.includes(evo)) {
+        p.deck.splice(p.deck.indexOf(evo), 1);
+        const from = nm(target);
+        target.cards.push(evo);
+        target.id = evo.id;
+        clearStatus(target);
+        target.evolvedTurn = g.turn;
+        L(g, `${from}が、山札から${DEF[evo.id].name}に進化！`, 'evo');
+        g.io.fx(target.uid, 'evolve');
+        await g.io.pause(300);
+      }
+      shuffle(p.deck);
+      break;
+    }
+    case 'banker': {
+      const types = bankerTypes(p, target);
+      const own = DEF[target.id].type;
+      const ty = types.includes(own) ? own : types.length === 1 ? types[0]
+        : await pick(g, p, '銀行家のアルゴリズム：つけるエネルギーを選んでください', types.map(t => ({ label: TYPES[t].name + 'エネルギー', value: t, energy: t })), () => aiBankerType(p, target, types));
+      if (!ty || !types.includes(ty)) break;
+      target.energy.push(ty);
+      L(g, `${nm(target)}に${TYPES[ty].name}エネルギーをつけた`, 'energy');
+      g.io.fx(target.uid, 'energy');
+      break;
+    }
+    case 'ewd': {
+      const cands = ewdCands(p);
+      const c = await pick(g, p, 'EWDノート：手札にもどすサポートを選んでください',
+        cands.map(x => ({ label: DEF[x.id].name, value: x, cardId: x.id })), () => aiRecallPick(g, p, cands));
+      if (c && p.discard.includes(c)) { p.discard.splice(p.discard.indexOf(c), 1); p.hand.push(c); L(g, `${p.name}は「${DEF[c.id].name}」を手札にもどした`); }
       break;
     }
     case 'poetical':
@@ -1293,7 +1370,7 @@ function cmdValue(g, p, c) {
   const d = DEF[c.id];
   const o = other(g, p);
   const table = {
-    alan: 24, ada: 22, hackathon: 22, shannon: 20, hopper: 20, weiser: p.bench.length >= 2 ? 18 : 8, ochiai: 12, calm: 9, pentest: 16, opensource: 16, codebreak: 14, gametheory: 13, pair: 13, debug: 12, optimize: 9, lb: 9, neumann: 10,
+    alan: 24, ada: 22, hackathon: 22, shannon: 20, hopper: 20, edsger: 20, banker: 13, ewd: 9, weiser: p.bench.length >= 2 ? 18 : 8, ochiai: 12, calm: 9, pentest: 16, opensource: 16, codebreak: 14, gametheory: 13, pair: 13, debug: 12, optimize: 9, lb: 9, neumann: 10,
     update: 12, import: 11, grep: 11, ctrlz: 8, search: 8, patch: 7, turtest: 7, compress: 6, poetical: 6, nanosec: 5, plasma: 8, tronhouse: 7, ictag: 3, alttab: 4, reboot: o.hand.length >= 5 ? 9 : 3,
     ram: 9, honeypot: 8, ups: 10, ultimate: 10, logbook: 6, harvest: 9, lovelace: inPlay(o).some(m => DEF[m.id].type === 'ai') ? 10 : 2,
   };
@@ -1315,6 +1392,11 @@ function aiTutorPick(g, p, cards) { return cards.slice().sort((a, b) => aiTutorS
 function aiRecallPick(g, p, cands) { return cands.slice().sort((a, b) => cmdValue(g, p, b) - cmdValue(g, p, a))[0]; }
 function aiCodebreakPick(g, p) { const o = other(g, p); return o.hand.slice().sort((a, b) => aiHandValue(g, o, b) - aiHandValue(g, o, a))[0]; }
 function aiLeastValuable(g, pl) { return pl.hand.slice().sort((a, b) => aiHandValue(g, pl, a) - aiHandValue(g, pl, b))[0]; }
+/* 銀行家のアルゴリズム：色を選べるとき、ほかのワザにもいちばん近づく色 */
+function aiBankerType(p, m, types) {
+  const rest = t => attacksFor(p, m).reduce((a, x) => a + deficit(m.energy.concat([t]), x.costArr), 0);
+  return types.slice().sort((a, b) => rest(a) - rest(b))[0];
+}
 function aiBuildTarget(g, p) {
   const need = m => Math.max(...attacksFor(p, m).map(a => deficit(m.energy, a.costArr))) + (DEF[m.id].ex ? 1 : 0);
   return p.bench.slice().sort((a, b) => need(b) - need(a))[0];
@@ -1337,7 +1419,7 @@ function energyValue(g, p, m, e) {
   }
   if (m === p.active) s += 12;
   if (DEF[m.id].ex) s += 6;
-  if (DEF[m.id].id === 'stack' || DEF[m.id].id === 'dl') s += 8; // エネルギーが多いほど強い
+  if (['stack', 'dl', 'shunting'].includes(m.id)) s += 8; // エネルギーが多いほど強い
   return s;
 }
 function aiEnergyTarget(g, p) {
@@ -1427,6 +1509,7 @@ async function aiDevelop(g, p) {
     }
     if (c.id === 'reboot' && other(g, p).hand.length >= 5) { if (await actTrainer(g, p, c)) return true; }
     if (c.id === 'search') { if (await actTrainer(g, p, c)) return true; }
+    if (c.id === 'ewd' && !p.t.supporterDone && !p.hand.some(h => DEF[h.id].kind === 'sup' && handInfo(g, p, h).ok)) { if (await actTrainer(g, p, c)) return true; }
     if (c.id === 'plasma') { if (await actTrainer(g, p, c)) return true; }
     if (c.id === 'ctrlz' && (!p.hand.some(isBasic) || p.bench.length < BENCH_MAX)) { if (await actTrainer(g, p, c)) return true; }
   }
@@ -1502,6 +1585,19 @@ async function aiSupporter(g, p, phase) {
   if (has('ochiai') && phase === 'late' && m && other(g, p).active && DEF[m.id].atk.some((a, i) => attackInfo(g, p, i).ok)
     && !isWeakHit(m, other(g, p).active, {}) && ochiaiHit({ t: { allWeak: 1 } }, other(g, p).active)) return actTrainer(g, p, has('ochiai'));
   if (has('hopper') && handInfo(g, p, has('hopper')).ok && (phase === 'early' || p.hand.length <= 5)) return actTrainer(g, p, has('hopper'));
+  if (has('edsger')) {
+    // 手札に進化先がないユニットを、山札から進化させる（バトル場を優先）
+    const t = handInfo(g, p, has('edsger')).targets.filter(x => !p.hand.some(h => evoTargets(g, p, h).includes(x)));
+    if (t.length) return actTrainer(g, p, has('edsger'), t.includes(m) ? m : t[0]);
+  }
+  if (has('banker') && phase === 'late' && m && bankerTypes(p, m).length) {
+    // バトル場のユニットが、もっと強いワザを使えるようになるとき
+    const now = aiBestAtkNow(g, p);
+    m.energy.push(aiBankerType(p, m, bankerTypes(p, m)));
+    const then = aiBestAtkNow(g, p);
+    m.energy.pop();
+    if (then > now) return actTrainer(g, p, has('banker'), m);
+  }
   if (has('hackathon') && m) {
     const strongest = DEF[m.id].atk.reduce((a, b) => (b.costArr.length >= a.costArr.length ? b : a));
     if (deficit(m.energy, strongest.costArr) >= 1) return actTrainer(g, p, has('hackathon'));

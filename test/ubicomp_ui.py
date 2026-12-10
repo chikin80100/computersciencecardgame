@@ -54,13 +54,12 @@ with sync_playwright() as p:
     page.on('console', lambda m: errors.append(f'console.{m.type}: {m.text}') if m.type == 'error' and 'ERR_' not in m.text else None)
     route_fonts(page)
     page.goto(URL); page.wait_for_timeout(1000)
-    check('遍在する計算機' in page.inner_text('.screen:not([hidden])'), 'タイトルに新シリーズの知らせ')
     page.screenshot(path=str(OUT / 'u_title.png'))
     click(page, '.screen:not([hidden]) [data-nav="packs"]'); page.wait_for_timeout(300)
     heads = page.evaluate("[...document.querySelectorAll('.screen:not([hidden]) section.series')].map(s => s.querySelector('.ser-h').innerText)")
-    check(heads and '遍在する計算機' in heads[0], f'新シリーズがいちばん上 {heads}')
-    check(all(page.query_selector(f'.pack-btn[data-open="{k}"] .pk-new') for k in ['weiser', 'tron', 'ochiai']), '3つのパックに NEW')
-    check(page.query_selector('.pack-btn[data-open="ada"] .pk-new') is None, 'エイダのパックの NEW は消えた')
+    # NEW のしるしは、いちばん新しいパック（ダイクストラ）だけ。dijkstra_ui.py で確かめる
+    check(any('遍在する計算機' in h for h in heads), f'パックの画面にシリーズがある {heads}')
+    check(all(page.query_selector(f'.pack-btn[data-open="{k}"]') for k in ['weiser', 'tron', 'ochiai']), '3つのパックがある')
     page.screenshot(path=str(OUT / 'u_packs.png'))
     page.screenshot(path=str(OUT / 'u_packs_full.png'), full_page=True)
     # 3つのパックを1回ずつ（中身を決めておく）

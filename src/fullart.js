@@ -652,6 +652,65 @@ FULL.ochiai = (g, rnd) => {
   }
   for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; if (i % 2) g.set(20 + Math.cos(a) * 16, 14 + Math.sin(a) * 3.2, '#c8f0ff'); }
 };
+/* エドガー・ダイクストラ：夕ぐれのアムステルダムのカフェ。紙もえんぴつも使わずに考えた最短経路が、コーヒーの湯気の上に光る（顔は描かない）
+   下の 20 マスほどには名前（2行）が重なるので、大事なところは上に寄せる */
+FULL.edsger = (g, rnd) => {
+  vgrad(g, ['#0c1230', '#1c2350', '#4a3460', '#a8603a', '#e0964a'], 0, 22);
+  stars(g, rnd, 10, ['#fff3b0', '#ffffff'], 10);
+  // 運河ぞいの、階段のような屋根の家
+  [[0, 6, 7, '#2a1a14'], [6, 7, 5, '#22182a'], [13, 6, 8, '#3a2216'], [19, 7, 5, '#261a2a'], [26, 6, 8, '#2a1a14'], [32, 8, 6, '#22182a']].forEach(([x, w, h, c]) => {
+    const top = 23 - h;
+    g.rect(x, top, w, h + 1, c);
+    g.rect(x + 1, top - 1, w - 2, 1, c); g.rect(x + 2, top - 2, w - 4, 1, c);
+    for (let y = top + 1; y < 23; y += 2) for (let k = x + 1; k < x + w - 1; k += 2) if (rnd() < 0.5) g.set(k, y, '#f7d14a');
+  });
+  g.hl(0, 23, FW, '#141a2a');
+  // テーブル
+  vgrad(g, ['#8a5a32', '#744a2a', '#5a3820', '#2a1a10', '#0c0806'], 24, 55);
+  for (let y = 27; y < 44; y += 4) for (let x = 0; x < FW; x++) if (Math.sin(x * 0.3 + y) > 0.6) g.set(x, y, '#6a4224');
+  // 頭の中の最短経路：空にうかぶ光の点と線。いちばん近い道が金色
+  const N = [[5, 8], [15, 4], [30, 5], [9, 16], [21, 13], [34, 15]];
+  const E = [[0, 1], [1, 2], [0, 3], [1, 4], [3, 4], [2, 4], [4, 5], [2, 5]];
+  const path = [0, 3, 4, 5];
+  for (let i = 0; i + 1 < path.length; i++) { const a = N[path[i]], b = N[path[i + 1]]; halo(g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 7, '#4a3a20', 0.5); }
+  E.forEach(([a, b]) => g.line(N[a][0], N[a][1], N[b][0], N[b][1], '#6a7aa8'));
+  for (let i = 0; i + 1 < path.length; i++) { const a = N[path[i]], b = N[path[i + 1]]; g.thick(a[0], a[1], b[0], b[1], '#f7d14a', 2); }
+  N.forEach(([x, y], i) => { const on = path.includes(i); g.disc(x, y, 2, on ? '#c79427' : '#4c6aa0'); g.disc(x, y, 1, on ? '#fff3b0' : '#cfe0ff'); });
+  // 湯気が、図のほうへのぼっていく
+  for (let y = 17; y < 28; y++) { const x = 21 + Math.round(Math.sin(y * 0.8) * 1.5); if (bay(x, y) < 0.75) g.set(x, y, '#cfc8ba'); }
+  // コーヒー
+  g.ell(21, 36, 9, 2.4, '#cfc8ba'); g.ell(21, 35.5, 8, 1.8, '#fcf9f1');
+  g.rect(15, 28, 12, 7, '#fcf9f1'); g.hl(15, 28, 12, '#cfc8ba'); g.hl(16, 29, 10, '#5a3820'); g.vl(26, 29, 6, '#cfc8ba'); g.hl(16, 34, 10, '#e4dccb');
+  g.ring(28.5, 31, 2.6, 1, '#fcf9f1');
+  // 万年筆（使わずにテーブルに置いたまま）
+  g.thick(3, 41, 13, 38, '#2c3e6a', 2); g.line(3, 41, 13, 38, '#5a78b0'); g.set(14, 38, '#c79427'); g.set(2, 41, '#c79427');
+};
+/* 食事する哲学者：上から見た丸いテーブル。皿とフォークが5つずつ。赤い矢印の輪は「となりを待ちつづける」デッドロック */
+FULL.philo = (g, rnd) => {
+  vgrad(g, ['#0c0806', '#1a120c', '#2a1c12', '#1a120c', '#060403']);
+  halo(g, 20, 20, 22, '#3a2a18', 0.7);
+  const cx = 20, cy = 20;
+  g.disc(cx, cy + 1, 18, '#0a0604'); g.disc(cx, cy, 18, '#5a3820'); g.disc(cx, cy, 17, '#8a5a32');
+  for (let r = 4; r < 17; r += 3) g.ring(cx, cy, r, 1, '#7a4e2a');
+  // まん中のスパゲッティ
+  g.disc(cx, cy, 5.2, '#cfc8ba'); g.disc(cx, cy, 4.2, '#f7d14a');
+  for (let i = 0; i < 14; i++) { const a = rnd() * Math.PI * 2, r = rnd() * 3.4; g.set(cx + Math.cos(a) * r, cy + Math.sin(a) * r, i % 3 ? '#c79427' : '#e2493b'); }
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+    const px = cx + Math.cos(a) * 11.5, py = cy + Math.sin(a) * 11.5;
+    g.disc(px, py, 3.8, '#cfc8ba'); g.disc(px, py, 3.2, '#fcf9f1'); g.ring(px, py, 2.2, 1, '#e4dccb');
+    // フォーク（皿と皿のあいだ）
+    const b = a + Math.PI / 5;
+    g.line(cx + Math.cos(b) * 7, cy + Math.sin(b) * 7, cx + Math.cos(b) * 14, cy + Math.sin(b) * 14, '#bcc6cb');
+    const tx = cx + Math.cos(b) * 14.5, ty = cy + Math.sin(b) * 14.5;
+    g.set(tx + Math.cos(b + 1.4), ty + Math.sin(b + 1.4), '#bcc6cb'); g.set(tx + Math.cos(b - 1.4), ty + Math.sin(b - 1.4), '#bcc6cb');
+    // デッドロックの矢印（となりの皿のほうへ）
+    const c0 = a + 0.28, c1 = a + Math.PI * 2 / 5 - 0.28;
+    for (let t = c0; t < c1; t += 0.05) g.set(cx + Math.cos(t) * 16.2, cy + Math.sin(t) * 16.2, '#e2493b');
+    const hx = cx + Math.cos(c1) * 16.2, hy = cy + Math.sin(c1) * 16.2;
+    g.disc(hx, hy, 1.3, '#e2493b');
+  }
+};
 
 /* ---------- 画像にする ---------- */
 const FULL_CACHE = {};
