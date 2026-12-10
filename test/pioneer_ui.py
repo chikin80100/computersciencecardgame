@@ -58,7 +58,7 @@ with sync_playwright() as p:
     heads = page.evaluate("[...document.querySelectorAll('.screen:not([hidden]) section.series')].map(s => s.querySelector('.ser-h').innerText)")
     check(any('プログラミングの先駆者' in h for h in heads), f'パックの画面にシリーズがある {heads}')
     check(page.query_selector('.pack-btn[data-open="ada"]') and page.query_selector('.pack-btn[data-open="hopper"]'), 'エイダとホッパーのパックがある')
-    # NEW の札は、いちばん新しいシリーズだけ（ubicomp_ui.py で確かめる）
+    # NEW の札は、いちばん新しいパックだけ（dijkstra_ui.py で確かめる）
     page.screenshot(path=str(OUT / 'p_packs.png'))
     page.screenshot(path=str(OUT / 'p_packs_full.png'), full_page=True)
     # エイダのパック（中身を決めておく）
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     check(page.query_selector('.screen:not([hidden]) [data-df="pioneer"]') is not None, '図鑑に「プログラミングの先駆者」の絞り込み')
     click(page, '.screen:not([hidden]) [data-df="pioneer"]'); page.wait_for_timeout(300)
     n = page.evaluate("document.querySelectorAll('.screen:not([hidden]) [data-info]').length")
-    check(n == 16, f'シリーズのカードは16種 ({n})')
+    check(n == 24, f'シリーズのカードは24種（エイダ・ホッパー・ダイクストラ） ({n})')
     page.screenshot(path=str(OUT / 'p_dex.png'), full_page=True)
     click(page, '.screen:not([hidden]) [data-info="cobol"]'); page.wait_for_timeout(400)
     check('レガシー' in page.inner_text('body'), 'COBOLの特性が見える')

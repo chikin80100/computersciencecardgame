@@ -15,6 +15,8 @@ echo '== pioneer.js（プログラミングの先駆者シリーズのカード�
 node test/pioneer.js
 echo '== ubicomp.js（遍在する計算機シリーズのカードの効果）'
 node test/ubicomp.js
+echo '== dijkstra.js（ダイクストラのパックのカードの効果）'
+node test/dijkstra.js
 echo '== odds.js（パックから全カードが出るか）'
 node test/odds.js | grep -E 'never pulled|no pack|god'
 echo 'OK'

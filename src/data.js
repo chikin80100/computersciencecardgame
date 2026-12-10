@@ -992,6 +992,51 @@ const MONSTERS = [
     ],
     desc: '2025年の大阪・関西万博で、落合陽一がプロデュースしたパビリオン。外がわは伸び縮みする鏡のような膜でおおわれ、形が変わる。名前の「null」はプログラミングで「値がない」ことを表す言葉で、ヌルの2乗で「ヌルヌル」と読む。',
   },
+  /* ===== 「プログラミングの先駆者」シリーズ：エドガー・ダイクストラ ===== */
+  {
+    id: 'philo', set: 'pioneer', name: '食事する哲学者', en: 'Dining philosophers', type: 'algo', stage: 1, ex: true, hp: 150, retreat: 2,
+    atk: [
+      {
+        name: '左のフォークをとる', cost: 'AC', dmg: 40, text: '相手のバトル場のユニットと、このユニットを、フリーズにする（全員が左のフォークを持ったまま待つと、だれも食べられない）。',
+        after: async c => { c.say('デッドロック！'); if (c.foeAlive()) c.status(c.foe, 'freeze'); c.status(c.me, 'freeze'); },
+        ai: (g, p) => { const f = other(g, p).active, ab = f && DEF[f.id].ability; return (f && !f.status.freeze && !(ab && ab.noStatus) ? 14 : 0) - 10; },
+      },
+      { name: '順番を決めてとる', cost: 'AAC', dmg: 120 },
+    ],
+    desc: '1965年にダイクストラが試験の問題としてつくった問題（今の「哲学者」の形にしたのはトニー・ホーア）。5人の哲学者が丸いテーブルにすわり、となりの人とのあいだにフォークが1本ずつ置いてある。食べるには左右の2本がいる。全員が同時に左のフォークをとると、だれも右のフォークをとれず、ずっと待ちつづける（デッドロック）。フォークに番号をつけ、小さい番号から先にとると決めれば防げる。',
+  },
+  {
+    id: 'gotostmt', set: 'pioneer', name: 'goto文', en: 'Goto statement', type: 'none', stage: 1, hp: 60, retreat: 1,
+    atk: [{
+      name: 'どこへでもジャンプ', cost: 'C', dmg: 20, pick: true, text: '相手のユニット1体を選び、そのユニットに20ダメージ。そのあと、このユニットは文字化けになる（流れがからまったスパゲッティコード）。（ベンチのユニットには弱点を計算しない）',
+      after: async c => { c.status(c.me, 'garble'); },
+      ai: () => -8,
+    }],
+    desc: 'プログラムの好きな場所へ、実行をとばす命令。1968年、ダイクストラは「goto文は有害と考えられる」という題の手紙を雑誌にのせ、gotoを使いすぎると処理の流れがスパゲッティのようにからまって、読めなくなると説いた（この題は、雑誌の編集者ニクラウス・ヴィルトがつけた）。',
+  },
+  {
+    id: 'structured', set: 'pioneer', name: '構造化プログラミング', en: 'Structured programming', type: 'none', stage: 2, from: 'goto文', hp: 90, retreat: 1,
+    ability: { name: '見通しのよい流れ', kind: 'passive', noStatus: true, text: 'このユニットは特殊状態にならない。' },
+    atk: [{
+      name: '順次・分岐・反復', cost: 'CC', dmg: 20, label: '20+', text: 'コインを1回投げ、オモテなら30ダメージ追加（分岐）。そのあと、ウラが出るまでコインを投げ、オモテの数×20ダメージ追加（反復）。',
+      dmgFn: async c => { const b = await c.flip(); if (b) c.dmg += 30; const n = await c.headsUntilTails(); c.dmg += 20 * n; c.say(`分岐${b ? '〇' : '×'}・反復${n}回`); },
+    }],
+    desc: 'プログラムを「順次（上から順に）」「分岐（条件で分かれる）」「反復（くり返す）」の3つの形の組み合わせだけで書き、gotoで流れをとばさないようにする考え方。1960年代の終わりからダイクストラらが広めた。読みやすくなり、正しく動くかを確かめやすくなる。',
+  },
+  {
+    id: 'semaphore', set: 'pioneer', name: 'セマフォ', en: 'Semaphore', type: 'none', stage: 1, hp: 70, retreat: 1,
+    ability: { name: '1つずつ通す', kind: 'passive', mutex: true, text: 'このユニットがバトル場にいるあいだ、相手は1つの番に、グッズを1枚までしか使えない。' },
+    atk: [{ name: 'シグナル', cost: 'CC', dmg: 30 }],
+    desc: 'いくつものプログラムが同時に動くとき、みんなで使うもの（プリンターやデータなど）を、順番に使わせるためのしくみ。1960年代のはじめにダイクストラが考えた。使える数をあらわす数と、「待つ」操作P・「知らせる」操作V（どちらもオランダ語の言葉の頭文字）でできている。名前は、鉄道の腕木式の信号機（セマフォ）から。',
+  },
+  {
+    id: 'shunting', set: 'pioneer', name: '操車場アルゴリズム', en: 'Shunting yard algorithm', type: 'data', stage: 2, from: 'スタック', hp: 100, retreat: 1,
+    atk: [{
+      name: '並べかえて計算', cost: 'DC', dmg: 0, label: '30×', text: 'このユニットについているエネルギーの数×30ダメージ。',
+      dmgFn: async c => { c.dmg = 30 * c.me.energy.length; },
+    }],
+    desc: '1961年ごろダイクストラが考えた、「3 + 4 × 2」のような式を、計算する順番どおりの「3 4 2 × +」（逆ポーランド記法）に並べかえる方法。記号をいったんスタックにためておき、計算の優先順位にしたがって取り出す。貨物列車の車両を並べかえる「操車場」に似ているので、この名前がついた。',
+  },
 ];
 
 /* ---------- コマンド ---------- */
@@ -1036,6 +1081,9 @@ const TRAINERS = [
   { id: 'ochiai', set: 'ubicomp', leg: true, name: '落合陽一', en: 'Yoichi Ochiai', kind: 'sup', rar: 4, text: 'この番、自分のワザは、相手のバトル場のユニットの弱点を必ず突く（+20）。そのあと、山札を1枚引く。', desc: '日本の研究者・メディアアーティスト（1987年〜）。コンピュータと人間や自然が溶け合っていく未来の世界像「デジタルネイチャー（計算機自然）」を提唱し、超音波・レーザー・ホログラムなどを使った研究と作品をつくっている。2025年の大阪・関西万博では、パビリオン「null²」をプロデュースした。' },
   { id: 'plasma', set: 'ubicomp', name: '空中プラズマ', en: 'Aerial plasma', kind: 'item', rar: 2, text: '相手のベンチのユニット1体に、20ダメージ。', desc: 'とても短い時間（フェムト秒）だけ光るレーザーを空気中の1点に集めて、さわれる光の点（プラズマ）をつくる技術。落合陽一たちは、空中に光の点でえがいた絵にさわれる研究を発表した（2015年）。' },
   { id: 'ultimate', set: 'father', name: '究極の機械', en: 'Ultimate machine', kind: 'tool', rar: 3, text: 'これをつけたユニットがバトル場で相手のワザのダメージを受けたとき、ワザを使ったユニットをフリーズにする。そのあと、このどうぐをトラッシュする。', desc: 'スイッチが1つだけついた箱。スイッチを入れると、ふたが開いて中から手が出てきて、スイッチを切ってまたひっこむ。それしかしない機械。人工知能の研究者マービン・ミンスキーのアイデアを、シャノンが1950年代につくった。' },
+  { id: 'edsger', set: 'pioneer', leg: true, name: 'エドガー・ダイクストラ', en: 'Edsger W. Dijkstra', kind: 'sup', rar: 4, text: '自分の場のユニット1体を選ぶ。自分の山札から、そのユニットから進化するカードを1枚選び、そのユニットを進化させる。そのあと山札を切る。（最初の自分の番や、この番に出したユニット・進化したユニットには使えない）', desc: 'オランダの計算機科学者（1930〜2002年）。1956年、アムステルダムのカフェで、町と町のあいだのいちばん短い道を求める方法（ダイクストラ法）を、紙もえんぴつも使わずに20分ほどで考えた。プログラムを「順次・分岐・反復」の組み合わせでわかりやすく書く「構造化プログラミング」を広め、いくつものプログラムを同時に動かすためのしくみ（セマフォなど）も考えた。1972年にチューリング賞を受けた。' },
+  { id: 'banker', set: 'pioneer', name: '銀行家のアルゴリズム', en: "Banker's algorithm", kind: 'sup', rar: 3, text: '自分の場のユニットのうち、あと1個のエネルギーでワザが使えるようになるユニットを1体選び、エネルギーゾーンから、そのワザに使えるエネルギーを1個つける。', desc: '1960年代にダイクストラが考えた、デッドロックを防ぐ方法。銀行が「お客さん全員が、いつかは返せる順番がある」ときだけお金を貸すように、プログラムにメモリなどをわたす前に、全部のプログラムが最後まで終われる「安全な状態」がつづくかを確かめ、危ないときは待たせる。' },
+  { id: 'ewd', set: 'pioneer', name: 'EWDノート', en: 'EWD manuscripts', kind: 'item', rar: 2, text: '自分のトラッシュから、サポートを1枚選んで手札に加える（人物カードはのぞく）。', desc: 'ダイクストラは、考えたことを文章にまとめ、自分の名前の頭文字「EWD」と番号をつけて、世界の研究者にコピーを送った。多くは万年筆の手書きで、1300本をこえる。今はインターネットで読める。' },
 ];
 
 const KIND = {
@@ -1123,6 +1171,11 @@ const PRESETS = [
     cards: { machinecode: 2, flowmatic: 2, cobol: 2, mark1: 1, moth: 1, compiler: 1, hopper: 1, nanosec: 2, logbook: 1, pair: 2, import: 2, grep: 1, update: 1, debug: 1 },
   },
   {
+    id: 'p_dijkstra', name: '構造化プログラミング班', energy: ['algo', 'data'], key: ['structured', 'philo'],
+    blurb: 'goto文を構造化プログラミングへ進化させる（特殊状態にならない）。食事する哲学者は、相手と自分をいっしょにフリーズさせる。操車場アルゴリズムはエネルギーが多いほど強い。ダイクストラで山札から直接進化。',
+    cards: { gotostmt: 2, structured: 2, philo: 1, dijkstra: 1, stack: 2, shunting: 2, semaphore: 1, edsger: 1, banker: 1, ewd: 1, pair: 2, import: 2, grep: 1, debug: 1 },
+  },
+  {
     id: 'p_weiser', name: 'ユビキタス研究室', energy: ['net', 'hw'], key: ['ubiq', 'board'],
     blurb: 'タブ・パッド・ボードは、種類をそろえるほど強くなる。ベンチのセンサーが見張り、パソコンをユビキタスへ。ワイザーはベンチが多いほどたくさん引ける。',
     cards: { pc: 2, ubiq: 2, dnature: 1, tab: 2, pad: 2, board: 1, sensor: 2, weiser: 1, calm: 1, pair: 2, import: 2, grep: 1, debug: 1 },
@@ -1148,8 +1201,8 @@ const PRESETS = [
 const RARITY_MARK = { 1: '◆', 2: '◆◆', 3: '◆◆◆', 4: '◆◆◆◆' };
 function rarityOf(d) { return d.kind === 'mon' ? (d.ex ? 4 : d.stage) : (d.rar || 1); }
 const SERIES = [
-  { id: 'ubicomp', name: '「遍在する計算機」シリーズ', short: '遍在する計算機', isNew: true, blurb: '「遍在（へんざい）」は、どこにでもあること。コンピュータが見えなくなり、物の中に入り、やがて自然と区別がつかなくなっていく流れをたどるパック。シリーズのカードは、このパックからしか出ない。' },
-  { id: 'pioneer', name: '「プログラミングの先駆者」シリーズ', short: 'プログラミングの先駆者', blurb: '「プログラムを書く」ことを切りひらいた人の名前がついたパック。シリーズのカードは、このパックからしか出ない。' },
+  { id: 'pioneer', name: '「プログラミングの先駆者」シリーズ', short: 'プログラミングの先駆者', isNew: true, blurb: '「プログラムを書く」ことを切りひらいた人の名前がついたパック。シリーズのカードは、このパックからしか出ない。' },
+  { id: 'ubicomp', name: '「遍在する計算機」シリーズ', short: '遍在する計算機', blurb: '「遍在（へんざい）」は、どこにでもあること。コンピュータが見えなくなり、物の中に入り、やがて自然と区別がつかなくなっていく流れをたどるパック。シリーズのカードは、このパックからしか出ない。' },
   { id: 'father', name: '「コンピュータの父」シリーズ', short: 'コンピュータの父', blurb: 'コンピュータ科学の土台をきずいた3人の名前がついたパック。シリーズのカードは、このパックからしか出ない。' },
   { id: 'base', name: 'スタンダード', blurb: 'ふつうのカードとコマンドが入ったパック。' },
 ];
@@ -1180,17 +1233,22 @@ const PACKS = [
     ids: ['hopper', 'machinecode', 'flowmatic', 'cobol', 'mark1', 'moth', 'nanosec', 'logbook', 'compiler', 'hello', 'debug'],
   },
   {
-    id: 'weiser', series: 'ubicomp', name: 'マーク・ワイザー', en: 'MARK WEISER', cover: 'weiser', feature: 'weiser', c1: '#2f7d6b', c2: '#c98a2e', isNew: true,
+    id: 'dijkstra', series: 'pioneer', name: 'エドガー・ダイクストラ', en: 'EDSGER DIJKSTRA', cover: 'edsger', feature: 'edsger', c1: '#25597a', c2: '#d0702a', isNew: true,
+    tagline: '最短経路・構造化プログラミング・デッドロック',
+    ids: ['edsger', 'philo', 'gotostmt', 'structured', 'semaphore', 'shunting', 'banker', 'ewd', 'dijkstra', 'stack', 'graph'],
+  },
+  {
+    id: 'weiser', series: 'ubicomp', name: 'マーク・ワイザー', en: 'MARK WEISER', cover: 'weiser', feature: 'weiser', c1: '#2f7d6b', c2: '#c98a2e',
     tagline: 'ユビキタス・見えなくなるコンピュータ',
     ids: ['weiser', 'pc', 'ubiq', 'tab', 'pad', 'board', 'sensor', 'calm', 'wlan', 'router'],
   },
   {
-    id: 'tron', series: 'ubicomp', name: 'TRON', en: 'TRON PROJECT', cover: 'tronex', feature: 'tronex', c1: '#b23a3a', c2: '#2b2f6b', isNew: true,
+    id: 'tron', series: 'ubicomp', name: 'TRON', en: 'TRON PROJECT', cover: 'tronex', feature: 'tronex', c1: '#b23a3a', c2: '#2b2f6b',
     tagline: 'どこでもコンピュータ・組込み・IoT',
     ids: ['tronex', 'embedded', 'rtos', 'iot', 'ictag', 'harvest', 'tronhouse', 'cache', 'mainmem'],
   },
   {
-    id: 'ochiai', series: 'ubicomp', name: '落合陽一', en: 'YOICHI OCHIAI', cover: 'ochiai', feature: 'ochiai', c1: '#3c4a5c', c2: '#7fb7c9', isNew: true,
+    id: 'ochiai', series: 'ubicomp', name: '落合陽一', en: 'YOICHI OCHIAI', cover: 'ochiai', feature: 'ochiai', c1: '#3c4a5c', c2: '#7fb7c9',
     tagline: 'デジタルネイチャー・浮遊・ホログラム',
     ids: ['ochiai', 'dnature', 'levitation', 'hologram', 'twin', 'null2', 'plasma', 'gpu', 'array'],
   },

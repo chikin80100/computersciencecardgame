@@ -13,10 +13,11 @@ const words = ['「アラン・チューリング」を使った', '「ジョン
   '「エイダ・ラブレス」を使った', '「グレース・ホッパー」を使った', '「詩的科学」を使った', '「ナノ秒の針金」を使った', '「作業日誌」をつけた', '作業日誌のおかげで', '「ラブレスの反論」をつけた', 'ラブレスの反論-30',
   '「ベルヌーイ数」', '「n²回のくり返し」', '「模様を織る」', '「ハーモニー」', '「安全な実行」', '「0と1の命令」', '「英語で書く」', '「事務処理」', '「大量のデータ処理」', '特性「レガシー」', '「紙テープの命令」', '「リレーにはさまる」',
   '「マーク・ワイザー」を使った', '「カーム・テクノロジー」を使った', '「ICタグ」を使った', '「環境発電」をつけた', '環境発電で', 'フィールド「TRONハウス」', 'TRONハウス：ベンチ', '「落合陽一」を使った', '落合陽一+20', '「空中プラズマ」を使った',
-  'センサーが見張っていた', '組込みOS+', '「分身」で', '「鏡」！', '「実体がない」で', '「そろう」！', '「どこにでもある」！', '「モノのインターネット」！', '「締め切りを守る」！', '「計算機自然」！', '「null」！'];
+  'センサーが見張っていた', '組込みOS+', '「分身」で', '「鏡」！', '「実体がない」で', '「そろう」！', '「どこにでもある」！', '「モノのインターネット」！', '「締め切りを守る」！', '「計算機自然」！', '「null」！',
+  '「エドガー・ダイクストラ」を使った', '山札から', '「銀行家のアルゴリズム」を使った', '「EWDノート」を使った', '「左のフォークをとる」', '「順番を決めてとる」', '「どこへでもジャンプ」', '「順次・分岐・反復」', '「シグナル」', '「並べかえて計算」', 'は特性「見通しのよい流れ」で', '相手のセマフォ'];
 (async () => {
   const cnt = {}; words.forEach(w => { cnt[w] = 0; });
-  const pairs = [['p_turing', 'p_neumann'], ['p_turing', 'p_ai'], ['p_neumann', 'p_sec'], ['p_ai', 'p_quantum'], ['p_shannon', 'p_turing'], ['p_shannon', 'p_neumann'], ['p_ai', 'p_sec'], ['p_ada', 'p_hopper'], ['p_ada', 'p_ai'], ['p_hopper', 'p_sec'], ['p_weiser', 'p_tron'], ['p_ochiai', 'p_weiser'], ['p_tron', 'p_ochiai'], ['p_tron', 'p_net']];
+  const pairs = [['p_turing', 'p_neumann'], ['p_turing', 'p_ai'], ['p_neumann', 'p_sec'], ['p_ai', 'p_quantum'], ['p_shannon', 'p_turing'], ['p_shannon', 'p_neumann'], ['p_ai', 'p_sec'], ['p_ada', 'p_hopper'], ['p_ada', 'p_ai'], ['p_hopper', 'p_sec'], ['p_weiser', 'p_tron'], ['p_ochiai', 'p_weiser'], ['p_tron', 'p_ochiai'], ['p_tron', 'p_net'], ['p_dijkstra', 'p_hopper'], ['p_dijkstra', 'p_algo'], ['p_dijkstra', 'p_ai']];
   for (const [a, b] of pairs) for (let k = 0; k < 30; k++) {
     // チューリングテストを試すため、AIデッキに1枚入れる
     const da = Object.assign({}, P(a).cards), db = Object.assign({}, P(b).cards);
